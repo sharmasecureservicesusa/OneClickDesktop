@@ -1,16 +1,12 @@
 #!/bin/bash
 ###########################################################################################
-#    One-click Desktop & Browser Access Setup Script v0.2.0                               #
+#    One-click Desktop & Browser Access Setup Script v0.4.0                               #
 #    Written by shc (https://qing.su)                                                     #
 #    Github link: https://github.com/Har-Kuun/OneClickDesktop                             #
 #    Contact me: https://t.me/hsun94   E-mail: hi@qing.su                                 #
 #                                                                                         #
 #    This script is distributed in the hope that it will be                               #
 #    useful, but ABSOLUTELY WITHOUT ANY WARRANTY.                                         #
-#                                                                                         #
-#    The author thanks LinuxBabe for providing detailed                                   #
-#    instructions on Guacamole setup.                                                     #
-#    https://www.linuxbabe.com/debian/apache-guacamole-remote-desktop-debian-10-buster    #
 #                                                                                         #
 #    Thank you for using this script.                                                     #
 ###########################################################################################
@@ -19,12 +15,12 @@
 #You can change the Guacamole source file download link here.
 #Check https://guacamole.apache.org/releases/ for the latest stable version.
 
-GUACAMOLE_DOWNLOAD_LINK="https://mirrors.ocf.berkeley.edu/apache/guacamole/1.2.0/source/guacamole-server-1.2.0.tar.gz"
-GUACAMOLE_VERSION="1.2.0"
+GUACAMOLE_DOWNLOAD_LINK="https://dlcdn.apache.org/guacamole/1.5.5/source/guacamole-server-1.5.5.tar.gz"
+GUACAMOLE_VERSION="1.5.5"
 
-#By default, this script only works on Ubuntu 18/20, Debian 10, and CentOS 7/8.
+#By default, this script only works on Ubuntu 24 and Debian 12.
 #You can disable the OS check switch below and tweak the code yourself to try to install it in other OS versions.
-#Please do note that if you choose to use this script on OS other than Ubuntu 18/20, Debian 10, or CentOS 7/8, you might mess up your OS.  Please keep a backup of your server before installation.
+#Please do note that if you choose to use this script on OS other than Ubuntu 24 or Debian 12, you might mess up your OS.  Please keep a backup of your server before installation.
 
 OS_CHECK_ENABLED=ON
 
@@ -42,50 +38,45 @@ exec 2>&1
 function check_OS
 {
 	if [ -f /etc/lsb-release ] ; then
-		cat /etc/lsb-release | grep "DISTRIB_RELEASE=18." >/dev/null
+		cat /etc/lsb-release | grep "DISTRIB_RELEASE=24." >/dev/null
 		if [ $? = 0 ] ; then
-			OS=UBUNTU18
+			OS=UBUNTU24
 		else
-			cat /etc/lsb-release | grep "DISTRIB_RELEASE=20." >/dev/null
+			cat /etc/lsb-release | grep "DISTRIB_RELEASE=22." >/dev/null
 			if [ $? = 0 ] ; then
-				OS=UBUNTU20
+				OS=UBUNTU22
 			else
-				say "Sorry, this script only supports Ubuntu 20, Debian 10, and CentOS 7/8." red
-				echo 
-				exit 1
+				cat /etc/lsb-release | grep "DISTRIB_RELEASE=20." >/dev/null
+				if [ $? = 0 ] ; then
+					OS=UBUNTU20
+				else
+					say "Sorry, this script only supports Ubuntu 24 and Debian 12." red
+					echo 
+					exit 1
+				fi
 			fi
 		fi
 	elif [ -f /etc/debian_version ] ; then
-		cat /etc/debian_version | grep "^10." >/dev/null
+		cat /etc/debian_version | grep "^12." >/dev/null
 		if [ $? = 0 ] ; then
-			OS=DEBIAN10
+			OS=DEBIAN12
 		else
-			say "Sorry, this script only supports Ubuntu 20, Debian 10, and CentOS 7/8." red
-			echo 
-			exit 1
-		fi
-	elif [ -f /etc/redhat-release ] ; then
-		cat /etc/redhat-release | grep " 8." >/dev/null
-		if [ $? = 0 ] ; then
-			OS=CENTOS8
-			say @B"Support of CentOS 8 is experimental.  Please report bugs." yellow
-			say @B"Please try disabling selinux or firewalld if you cannot visit your desktop." yellow
-			echo 
-		else
-			cat /etc/redhat-release | grep " 7." >/dev/null
+			cat /etc/debian_version | grep "^11." >/dev/null
 			if [ $? = 0 ] ; then
-				OS=CENTOS7
-				say @B"Support of CentOS 7 is experimental.  Please report bugs." yellow
-				say @B"Please try disabling selinux or firewalld if you cannot visit your desktop." yellow
-				echo 
+				OS=DEBIAN11
 			else
-				say "Sorry, this script only supports Ubuntu 20, Debian 10, and CentOS 7/8." red
-				echo
-				exit 1
+				cat /etc/debian_version | grep "^10." >/dev/null
+				if [ $? = 0 ] ; then
+					OS=DEBIAN10
+				else
+					say "Sorry, this script only supports Ubuntu 24 and Debian 12." red
+					echo 
+					exit 1
+				fi
 			fi
 		fi
 	else
-		say "Sorry, this script only supports Ubuntu 20, Debian 10, and CentOS 7/8." red
+		say "Sorry, this script only supports Ubuntu 24 and Debian 12." red
 		echo 
 		exit 1
 	fi
@@ -146,14 +137,14 @@ function get_user_options
 	read guacamole_password_prehash
 	read guacamole_password_md5 <<< $(echo -n $guacamole_password_prehash | md5sum | awk '{print $1}')
 	echo 
-	if [ "x$OS" != "xCENTOS8" ] && [ "x$OS" != "xCENTOS7" ] ; then
-		say @B"Would you like Guacamole to connect to the server desktop through RDP or VNC?" yellow
-		say @B"Input 1 for RDP, or 2 for VNC.  If you have no idea what's this, please choose 1." yellow
-		read choice_rdpvnc
-	else 
-		say @B"Guacamole will use RDP to communicate with server desktop." yellow
+	#if [ "x$OS" != "xCENTOS8" ] && [ "x$OS" != "xCENTOS7" ] ; then
+	#	say @B"Would you like Guacamole to connect to the server desktop through RDP or VNC?" yellow
+	#	say @B"Input 1 for RDP, or 2 for VNC.  If you have no idea what's this, please choose 1." yellow
+	#	read choice_rdpvnc
+	#else 
+	#	say @B"Guacamole will use RDP to communicate with server desktop." yellow
 		choice_rdpvnc=1
-	fi
+	#fi
 	echo 
 	if [ $choice_rdpvnc = 1 ] ; then
 		say @B"Please choose a screen resolution." yellow
@@ -210,7 +201,7 @@ function get_user_options
 		read confirm_letsencrypt
 		echo 
 		if [ "x$confirm_letsencrypt" = "xY" ] || [ "x$confirm_letsencrypt" = "xy" ] ; then
-			echo "Please input an e-mail address:"
+			echo "Please input an e-mail address for Let's Encrypt request purpose:"
 			read le_email
 		fi
 	else
@@ -227,12 +218,25 @@ function install_guacamole_ubuntu_debian
 	say @B"Setting up dependencies..." yellow
 	echo 
 	apt-get update && apt-get upgrade -y
-	apt-get install wget curl sudo zip unzip tar perl expect build-essential libcairo2-dev libpng-dev libtool-bin libossp-uuid-dev libvncserver-dev freerdp2-dev libssh2-1-dev libtelnet-dev libwebsockets-dev libpulse-dev libvorbis-dev libwebp-dev libssl-dev libpango1.0-dev libswscale-dev libavcodec-dev libavutil-dev libavformat-dev tomcat9 tomcat9-admin tomcat9-common tomcat9-user japan* chinese* korean* fonts-arphic-ukai fonts-arphic-uming fonts-ipafont-mincho fonts-ipafont-gothic fonts-unfonts-core -y
-	if [ "$OS" = "DEBIAN10" ] ; then
+	if [ "$OS" = "DEBIAN10" ] || [ "$OS" = "DEBIAN11" ] ; then
 		apt-get install libjpeg62-turbo-dev -y
+		apt-get install wget curl gcc sudo zip unzip tar perl expect build-essential libcairo2-dev libpng-dev libtool-bin libossp-uuid-dev libvncserver-dev freerdp2-dev libssh2-1-dev libtelnet-dev libwebsockets-dev libpulse-dev libvorbis-dev libwebp-dev libssl-dev libpango1.0-dev libswscale-dev libavcodec-dev libavutil-dev libavformat-dev tomcat9 tomcat9-admin tomcat9-common tomcat9-user japan* chinese* korean* fonts-arphic-ukai fonts-arphic-uming fonts-ipafont-mincho fonts-ipafont-gothic fonts-unfonts-core -y
+	elif [ "$OS" = "UBUNTU24" ] ; then
+		apt-get install libjpeg-turbo8-dev language-pack-ja language-pack-zh* language-pack-ko -y
+		apt-get install wget curl gcc sudo zip unzip tar perl expect build-essential libcairo2-dev libpng-dev libtool-bin libossp-uuid-dev libvncserver-dev freerdp2-dev libssh2-1-dev libtelnet-dev libwebsockets-dev libpulse-dev libvorbis-dev libwebp-dev libssl-dev libpango1.0-dev libswscale-dev libavcodec-dev libavutil-dev libavformat-dev japan* chinese* korean* fonts-arphic-ukai fonts-arphic-uming fonts-ipafont-mincho fonts-ipafont-gothic fonts-unfonts-core -y
+		install_tomcat9_ubuntu
+	elif [ "$OS" = "DEBIAN12" ] ; then
+		apt-get install libjpeg62-turbo-dev -y
+		apt-get install wget curl gcc sudo zip unzip tar perl expect build-essential libcairo2-dev libpng-dev libtool-bin libossp-uuid-dev libvncserver-dev freerdp2-dev libssh2-1-dev libtelnet-dev libwebsockets-dev libpulse-dev libvorbis-dev libwebp-dev libssl-dev libpango1.0-dev libswscale-dev libavcodec-dev libavutil-dev libavformat-dev japan* chinese* korean* fonts-arphic-ukai fonts-arphic-uming fonts-ipafont-mincho fonts-ipafont-gothic fonts-unfonts-core -y
+		install_tomcat9_debian
 	else
 		apt-get install libjpeg-turbo8-dev language-pack-ja language-pack-zh* language-pack-ko -y
+		apt-get install wget curl gcc sudo zip unzip tar perl expect build-essential libcairo2-dev libpng-dev libtool-bin libossp-uuid-dev libvncserver-dev freerdp2-dev libssh2-1-dev libtelnet-dev libwebsockets-dev libpulse-dev libvorbis-dev libwebp-dev libssl-dev libpango1.0-dev libswscale-dev libavcodec-dev libavutil-dev libavformat-dev tomcat9 tomcat9-admin tomcat9-common tomcat9-user japan* chinese* korean* fonts-arphic-ukai fonts-arphic-uming fonts-ipafont-mincho fonts-ipafont-gothic fonts-unfonts-core -y
 	fi
+	
+		# add-apt-repository -y -s "deb http://archive.ubuntu.com/ubuntu/ jammy main universe"
+		# install_tomcat9_ubuntu
+	# fi
 	wget $GUACAMOLE_DOWNLOAD_LINK
 	tar zxf guacamole-server-${GUACAMOLE_VERSION}.tar.gz
 	rm -f guacamole-server-${GUACAMOLE_VERSION}.tar.gz
@@ -374,6 +378,85 @@ END
 	systemctl start tomcat9
 	systemctl enable tomcat9
 }
+
+function install_tomcat9_ubuntu
+{
+	apt-get install default-jre default-jdk -y
+	echo JAVA_HOME="/usr/lib/jvm/java-21-openjdk-amd64" >> /etc/environment
+	source /etc/environment
+	curl -s https://archive.apache.org/dist/tomcat/tomcat-9/v9.0.38/bin/apache-tomcat-9.0.38.tar.gz | tar -xz
+	mv apache-tomcat-9.0.38 /etc/tomcat9
+	echo "export CATALINA_HOME="/etc/tomcat9"" >> ~/.bashrc
+	source ~/.bashrc
+	useradd -r tomcat
+	chown -R tomcat:tomcat /etc/tomcat9
+	cat > /etc/systemd/system/tomcat9.service <<END
+[Unit]
+Description=Apache Tomcat Server
+After=syslog.target network.target
+
+[Service]
+Type=forking
+User=tomcat
+Group=tomcat
+
+Environment=JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+Environment=CATALINA_PID=/etc/tomcat9/temp/tomcat.pid
+Environment=CATALINA_HOME=/etc/tomcat9
+Environment=CATALINA_BASE=/etc/tomcat9
+
+ExecStart=/etc/tomcat9/bin/catalina.sh start
+ExecStop=/etc/tomcat9/bin/catalina.sh stop
+
+RestartSec=10
+Restart=always
+[Install]
+WantedBy=multi-user.target
+END
+	systemctl daemon-reload
+	systemctl start tomcat9
+	systemctl enable tomcat9
+}
+
+
+function install_tomcat9_debian
+{
+	apt-get install default-jre default-jdk -y
+	echo JAVA_HOME="/usr/lib/jvm/java-1.17.0-openjdk-amd64" >> /etc/environment
+	source /etc/environment
+	curl -s https://archive.apache.org/dist/tomcat/tomcat-9/v9.0.38/bin/apache-tomcat-9.0.38.tar.gz | tar -xz
+	mv apache-tomcat-9.0.38 /etc/tomcat9
+	echo "export CATALINA_HOME="/etc/tomcat9"" >> ~/.bashrc
+	source ~/.bashrc
+	useradd -r tomcat
+	chown -R tomcat:tomcat /etc/tomcat9
+	cat > /etc/systemd/system/tomcat9.service <<END
+[Unit]
+Description=Apache Tomcat Server
+After=syslog.target network.target
+
+[Service]
+Type=forking
+User=tomcat
+Group=tomcat
+
+Environment=JAVA_HOME=/usr/lib/jvm/java-1.17.0-openjdk-amd64
+Environment=CATALINA_PID=/etc/tomcat9/temp/tomcat.pid
+Environment=CATALINA_HOME=/etc/tomcat9
+Environment=CATALINA_BASE=/etc/tomcat9
+
+ExecStart=/etc/tomcat9/bin/catalina.sh start
+ExecStop=/etc/tomcat9/bin/catalina.sh stop
+
+RestartSec=10
+Restart=always
+[Install]
+WantedBy=multi-user.target
+END
+	systemctl daemon-reload
+	systemctl start tomcat9
+	systemctl enable tomcat9
+}
 	
 function install_guacamole_web
 {
@@ -383,10 +466,17 @@ function install_guacamole_web
 	wget https://downloads.apache.org/guacamole/$GUACAMOLE_VERSION/binary/guacamole-$GUACAMOLE_VERSION.war
 	if [ "$OS" = "CENTOS7" ] || [ "$OS" = "CENTOS8" ] ; then
 		mv guacamole-$GUACAMOLE_VERSION.war /etc/tomcat9/webapps/guacamole.war
+		systemctl restart tomcat9 guacd
+	elif [ "$OS" = "UBUNTU24" ] || [ "$OS" = "DEBIAN12" ] ; then
+	# 	mv guacamole-$GUACAMOLE_VERSION.war /var/lib/tomcat10/webapps/guacamole.war
+	# 	systemctl restart tomcat10 guacd
+		mv guacamole-$GUACAMOLE_VERSION.war /etc/tomcat9/webapps/guacamole.war
+		systemctl restart tomcat9 guacd
 	else
 		mv guacamole-$GUACAMOLE_VERSION.war /var/lib/tomcat9/webapps/guacamole.war
+		systemctl restart tomcat9 guacd
 	fi
-	systemctl restart tomcat9 guacd
+	
 	echo 
 	say @B"Guacamole Web Application successfully installed!" green
 	echo 
@@ -453,7 +543,7 @@ END
 </user-mapping>
 END
 	fi
-	systemctl restart tomcat9 guacd
+	systemctl restart tomcat* guacd
 	say @B"Guacamole successfully configured!" green
 	echo 
 }
@@ -503,7 +593,7 @@ END
 </user-mapping>
 END
 	fi
-	systemctl restart tomcat9 guacd
+	systemctl restart tomcat* guacd
 	say @B"Guacamole successfully configured!" green
 	echo 
 }
@@ -517,7 +607,7 @@ function install_vnc
 	echo "Press Enter to continue."
 	read catch_all
 	echo 
-	if [ "$OS" = "DEBIAN10" ] ; then
+	if [ "$OS" = "DEBIAN10" ] || [ "$OS" = "DEBIAN11" ] || [ "$OS" = "DEBIAN12" ] ; then
 		apt-get install xfce4 xfce4-goodies firefox-esr tigervnc-standalone-server tigervnc-common -y
 	else 
 		apt-get install xfce4 xfce4-goodies firefox tigervnc-standalone-server tigervnc-common -y
@@ -592,14 +682,14 @@ function install_rdp
 {
 	echo 
 	echo "Starting to install desktop, browser, and XRDP server..."
-	if [ "$OS" = "UBUNTU18" ] || [ "$OS" = "UBUNTU20" ] ; then
+	if [ "$OS" = "UBUNTU22" ] || [ "$OS" = "UBUNTU20" ] || [ "$OS" = "UBUNTU24" ] ; then
 		say @B"Please note that if you are asked to configure LightDM during this step, simply press Enter." yellow
 		echo 
 		echo "Press Enter to continue."
 		read catch_all
 		echo
 	fi
-	if [ "$OS" = "DEBIAN10" ] ; then
+	if [ "$OS" = "DEBIAN10" ] || [ "$OS" = "DEBIAN11" ] || [ "$OS" = "DEBIAN12" ] ; then
 		apt-get install xfce4 xfce4-goodies firefox-esr xrdp -y
 	elif [ "$OS" = "CENTOS8" ] || [ "$OS" = "CENTOS7" ] ; then
 		yum -y groupinstall "Server with GUI"
@@ -748,7 +838,7 @@ function display_license
 	echo 
 	echo '*******************************************************************'
 	echo '*       One-click Desktop & Browser Access Setup Script           *'
-	echo '*       Version 0.2.0                                             *'
+	echo '*       Version 0.4.0                                             *'
 	echo '*       Author: shc (Har-Kuun) https://qing.su                    *'
 	echo '*       https://github.com/Har-Kuun/OneClickDesktop               *'
 	echo '*       Thank you for using this script.  E-mail: hi@qing.su      *'
@@ -796,7 +886,7 @@ server {
 END
 	systemctl reload nginx
 	if [ "x$confirm_letsencrypt" = "xY" ] || [ "x$confirm_letsencrypt" = "xy" ] ; then
-		certbot --nginx --agree-tos --redirect --hsts --staple-ocsp --email $le_email -d $guacamole_hostname
+		certbot --nginx --agree-tos --redirect --hsts --email $le_email -d $guacamole_hostname
 		echo 
 		if [ -f /etc/letsencrypt/live/$guacamole_hostname/fullchain.pem ] ; then
 			say @B"Congratulations! Let's Encrypt SSL certificate installed successfully!" green
@@ -854,6 +944,15 @@ function main
 			say @B"You can now access your desktop at http://$(curl -s icanhazip.com):8080/guacamole!" green
 			say @B"Your Guacamole username is $guacamole_username and your password is $guacamole_password_prehash." green
 		fi
+		
+		if [ "$OS" = "DEBIAN12" ] ; then
+			sed -i '0,/return \$retval/{s/return \$retval/\/usr\/local\/sbin\/guacd\n\/usr\/local\/sbin\/guacd\nreturn \$retval/}' /etc/init.d/guacd
+			systemctl daemon-reload
+			/usr/local/sbin/guacd
+			/usr/local/sbin/guacd
+		fi
+		
+		
 		if [ $choice_rdpvnc = 1 ] ; then
 			echo 
 			say @B"Note that after entering Guacamole using the above Guacamole credentials, you will be asked to input your Linux server username and password in the XRDP login panel, which is NOT the guacamole username and password above.  Please use the default Xorg as session type." yellow
